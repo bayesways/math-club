@@ -136,13 +136,16 @@
   <footer>
     <div class="wrap footer-inner">
       <span>editable here: resources · questions · answers · seeds · watering · ripeness</span>
-      <span>users &amp; notes via git commit</span>
+      <span id="sync-status">users &amp; notes via git commit</span>
     </div>
   </footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
+    /* Paste your npoint.io bin URL here (e.g. "https://api.npoint.io/abc123") */
+    const SYNC_URL = "";
+
     const STORAGE_KEY = "math_club_state_v2";
     const MY_Q_VOTES_KEY = "math_club_q_votes_v2";
     const MY_SEED_VOTES_KEY = "math_club_seed_votes_v2";
@@ -269,6 +272,125 @@
       } catch {
         // ignore quota errors
       }
+    }
+
+    function normalizePulseVotes(raw) {
+      const allowed = new Set(COMMITTED.members.map(m => m.id));
+      const out = {};
+      if (!raw || typeof raw !== "object") return out;
+      for (const [id, vote] of Object.entries(raw)) {
+        if (allowed.has(id) && (vote === "neutral" || vote === "stay" || vote === "move")) {
+          out[id] = vote;
+        }
+      }
+      return out;
+    }
+
+    function mergeByKey(baseList, incomingList, keyFn, mergeItem) {
+      const result = [];
+      const idx = new Map();
+      for (const item of [...(Array.isArray(baseList) ? baseList : []), ...(Array.isArray(incomingList) ? incomingList : [])]) {
+        if (!item) continue;
+        const key = keyFn(item);
+        if (!idx.has(key)) {
+          const copy = structuredClone(item);
+          idx.set(key, result.length);
+          result.push(copy);
+        } else if (mergeItem) {
+          result[idx.get(key)] = mergeItem(result[idx.get(key)], item);
+        }
+      }
+      return result;
+    }
+
+    function mergeStates(base, incoming) {
+      const resKey = r => r.id || `${r.title || ""}|${r.url || ""}|${r.note || ""}`;
+      const resources = mergeByKey(base.resources, incoming.resources, resKey);
+
+      const questions = mergeByKey(
+        base.questions,
+        incoming.questions,
+        q => q.id || q.text,
+        (a, b) => {
+          const answers = mergeByKey(a.answers, b.answers, x => String(x).trim());
+          return { ...a, votes: Math.max(a.votes || 0, b.votes || 0), answers };
+        }
+      );
+
+      const seeds = mergeByKey(
+        base.seeds,
+        incoming.seeds,
+        s => s.id || s.title,
+        (a, b) => ({ ...a, score: Math.max(a.score || 0, b.score || 0) })
+      );
+
+      const pulseVotes = {
+        ...normalizePulseVotes(base.pulseVotes),
+        ...normalizePulseVotes(incoming.pulseVotes)
+      };
+
+      return { resources, questions, seeds, pulseVotes };
+    }
+
+    function setSyncStatus(text) {
+      const el = document.getElementById("sync-status");
+      if (el) el.textContent = text;
+    }
+
+    let syncChain = Promise.resolve();
+    function persistState() {
+      saveJSON(STORAGE_KEY, state);
+      if (!SYNC_URL) return;
+      syncChain = syncChain.then(async () => {
+        try {
+          setSyncStatus("syncing… · users via pr");
+          const getRes = await fetch(SYNC_URL, { cache: "no-store" });
+          const remote = getRes.ok ? await getRes.json() : {};
+          const merged = mergeStates(remote && typeof remote === "object" ? remote : {}, state);
+          const postRes = await fetch(SYNC_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(merged)
+          });
+          if (!postRes.ok) throw new Error("save failed");
+          state = merged;
+          saveJSON(STORAGE_KEY, state);
+          renderAll();
+          setSyncStatus("synced · users via pr");
+        } catch {
+          setSyncStatus("offline (saved locally) · users via pr");
+          toast("saved locally (sync failed)");
+        }
+      });
+    }
+
+    async function loadRemote() {
+      if (!SYNC_URL) {
+        setSyncStatus("local only · users via pr");
+        return;
+      }
+      try {
+        setSyncStatus("loading… · users via pr");
+        const res = await fetch(SYNC_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("load failed");
+        const remote = await res.json();
+        if (remote && typeof remote === "object") {
+          state = mergeStates(COMMITTED.defaultDynamic, remote);
+          saveJSON(STORAGE_KEY, state);
+          renderAll();
+        }
+        setSyncStatus("synced · users via pr");
+      } catch {
+        setSyncStatus("offline (cached) · users via pr");
+      }
+    }
+
+    function renderAll() {
+      renderActive();
+      renderQuestions();
+      renderPulse();
+      renderSeeds();
+      renderHarvested();
     }
 
     let state = { ...structuredClone(COMMITTED.defaultDynamic), ...loadJSON(STORAGE_KEY, {}) };
@@ -400,7 +522,7 @@
           q.votes = (q.votes || 0) - prev + next;
           myQVotes[id] = next;
           saveJSON(MY_Q_VOTES_KEY, myQVotes);
-          saveJSON(STORAGE_KEY, state);
+          persistState();
           renderQuestions();
         });
       });
@@ -441,7 +563,7 @@
           q.answers.push(text);
           openAnswerFormIds.delete(id);
           collapsedAnswerIds.delete(id);
-          saveJSON(STORAGE_KEY, state);
+          persistState();
           renderQuestions();
           toast("answer added");
         });
@@ -536,7 +658,7 @@
           const id = btn.dataset.pulseId;
           if (!members.some(x => x.id === id)) return;
           state.pulseVotes[id] = order[(order.indexOf(normalize(state.pulseVotes[id])) + 1) % order.length];
-          saveJSON(STORAGE_KEY, state);
+          persistState();
           renderPulse();
         });
       });
@@ -675,7 +797,7 @@
           seed.score = Math.max(0, (seed.score || 0) - prev + next);
           mySeedVotes[id] = next;
           saveJSON(MY_SEED_VOTES_KEY, mySeedVotes);
-          saveJSON(STORAGE_KEY, state);
+          persistState();
           renderSeeds();
         });
       });
@@ -729,8 +851,8 @@
         }
       }
       if (!Array.isArray(state.resources)) state.resources = [];
-      state.resources.push({ title, url, note: noteParts.join(" "), type: url ? "link" : "" });
-      saveJSON(STORAGE_KEY, state);
+      state.resources.push({ id: "r" + Date.now(), title, url, note: noteParts.join(" "), type: url ? "link" : "" });
+      persistState();
       e.target.reset();
       e.target.classList.remove("open");
       renderActive();
@@ -745,7 +867,7 @@
       state.questions.push({ id, text, votes: 1, answers: [] });
       myQVotes[id] = 1;
       saveJSON(MY_Q_VOTES_KEY, myQVotes);
-      saveJSON(STORAGE_KEY, state);
+      persistState();
       e.target.reset();
       e.target.classList.remove("open");
       renderQuestions();
@@ -764,18 +886,15 @@
       state.seeds.push({ id, title, body, score: 1 });
       mySeedVotes[id] = 1;
       saveJSON(MY_SEED_VOTES_KEY, mySeedVotes);
-      saveJSON(STORAGE_KEY, state);
+      persistState();
       e.target.reset();
       e.target.classList.remove("open");
       renderSeeds();
       toast("seed planted");
     });
 
-    renderActive();
-    renderQuestions();
-    renderPulse();
-    renderSeeds();
-    renderHarvested();
+    renderAll();
+    loadRemote();
   </script>
 </body>
 </html>
