@@ -832,7 +832,9 @@
       let url = "";
       const noteParts = [];
       for (const line of lines.slice(1)) {
-        if (!url && /^https?:\/\/\S+$/i.test(line)) {
+        if (/\[[^\]]+\]\(https?:\/\/[^\s)]+\)/i.test(line)) {
+          noteParts.push(line);
+        } else if (!url && /^https?:\/\/\S+$/i.test(line)) {
           url = line;
         } else {
           const m = line.match(/https?:\/\/\S+/i);
