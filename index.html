@@ -146,7 +146,7 @@
     /* Shared npoint.io bin (https://www.npoint.io/docs/d1e8192b62350e68ba69) */
     const SYNC_URL = "https://api.npoint.io/d1e8192b62350e68ba69";
 
-    const STORAGE_KEY = "math_club_state_v2";
+    const STORAGE_KEY = "math_club_state_v3";
     const MY_Q_VOTES_KEY = "math_club_q_votes_v2";
     const MY_SEED_VOTES_KEY = "math_club_seed_votes_v2";
 
@@ -194,16 +194,16 @@
       },
       harvested: [
         {
-          title: "Diffusion & Score-Based Models",
-          period: "Sep – Oct 2026",
-          href: "topics/diffusion-score-models.html",
-          excerpt: "Solid geometric picture of score matching and reverse-time SDEs before curiosity shifted toward internal representations."
+          title: "Bayesian Networks",
+          period: "—",
+          href: "topics/bayesian-networks.html",
+          excerpt: "Directed graphical models, conditional independence, and inference."
         },
         {
-          title: "Bayesian Nonparametrics",
-          period: "Jun – Aug 2026",
-          href: "topics/bayesian-nonparametrics.html",
-          excerpt: "First plot together. Good vocabulary for unbounded complexity without going deep into measure-theoretic proofs."
+          title: "Statistical Mechanics",
+          period: "—",
+          href: "topics/statistical-mechanics.html",
+          excerpt: "Partition functions, energy landscapes, and links to learning and inference."
         }
       ],
       defaultDynamic: {
@@ -232,26 +232,7 @@
             answers: []
           }
         ],
-        seeds: [
-          {
-            id: "s1",
-            title: "Optimal Transport & Geometry",
-            body: "https://computationalot.github.io\nStrong visual intuition bridging analysis, probability, and ML.",
-            score: 4
-          },
-          {
-            id: "s2",
-            title: "Category Theory for ML",
-            body: "Worth doing if we find a course anchored in concrete examples.",
-            score: 2
-          },
-          {
-            id: "s3",
-            title: "Active Inference & Free Energy",
-            body: "Curious whether the math behind it is cleaner than the hype.",
-            score: 1
-          }
-        ]
+        seeds: []
       }
     };
 
@@ -756,6 +737,11 @@
     function renderSeeds() {
       const list = document.getElementById("seed-list");
       const sorted = state.seeds.slice().sort((a, b) => (b.score || 0) - (a.score || 0));
+
+      if (!sorted.length) {
+        list.innerHTML = `<div class="mono" style="padding:16px 18px; font-size:12px; color:var(--ash);">no seeds planted yet</div>`;
+        return;
+      }
 
       list.innerHTML = sorted.map(s => {
         const watered = mySeedVotes[s.id] === 1;
