@@ -402,10 +402,21 @@
 
     function linkify(text) {
       const escaped = escapeHtml(text);
-      return escaped.replace(
+      // Protect markdown links [label](https://...) first, then linkify bare URLs
+      const tokens = [];
+      const withMd = escaped.replace(
+        /\[([^\]]+)\]\((https?:\/\/[^\s)<>]+)\)/g,
+        (_, label, url) => {
+          const i = tokens.length;
+          tokens.push(`<a href="${url}" target="_blank" rel="noopener">${label} ↗</a>`);
+          return `\u0000L${i}\u0000`;
+        }
+      );
+      const withUrls = withMd.replace(
         /(https?:\/\/[^\s<]+?)([.,;:!?)\]]*(?=\s|$))/g,
         '<a href="$1" target="_blank" rel="noopener">$1 ↗</a>$2'
       );
+      return withUrls.replace(/\u0000L(\d+)\u0000/g, (_, i) => tokens[Number(i)]);
     }
 
     function toast(msg) {
@@ -434,12 +445,12 @@
         const href = safeUrl(r.url);
         const titleHtml = href
           ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(r.title)} ↗</a>`
-          : escapeHtml(r.title);
+          : linkify(r.title);
         return `
         <div class="res-row">
           <div>
             <div class="res-title">${titleHtml}</div>
-            ${r.note ? `<div class="res-note">${escapeHtml(r.note)}</div>` : ""}
+            ${r.note ? `<div class="res-note">${linkify(r.note)}</div>` : ""}
           </div>
           ${r.type ? `<span class="res-kind">${escapeHtml(r.type)}</span>` : ""}
         </div>
@@ -469,7 +480,7 @@
               <span class="vote-score ${(q.votes || 0) > 0 ? "pos" : ""}">${q.votes || 0}</span>
             </div>
             <div class="q-body">
-              <p class="q-text">${escapeHtml(q.text)}</p>
+              <p class="q-text">${linkify(q.text)}</p>
               <div class="q-controls">
                 ${answers.length ? `<button class="q-link-btn" type="button" data-q-toggle="${escapeHtml(q.id)}">${countLabel} ${isOpen ? "▾" : "▸"}</button>` : ""}
                 <button class="q-link-btn" type="button" data-q-reply="${escapeHtml(q.id)}">+ answer</button>
