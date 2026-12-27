@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bayesian Nonparametrics — math club</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="../index.html" class="brand">
+        <svg class="brand-mark" viewBox="0 0 6 6" aria-hidden="true">
+          <rect x="0" y="0" width="6" height="6" fill="#1d1e1a"/>
+          <rect x="1" y="1" width="4" height="1" fill="#6f875d"/>
+          <rect x="1" y="2" width="1" height="1" fill="#546646"/>
+          <rect x="2" y="2" width="2" height="1" fill="#7c7d73"/>
+          <rect x="4" y="2" width="1" height="1" fill="#546646"/>
+          <rect x="1" y="3" width="4" height="2" fill="#8d8a7e"/>
+          <rect x="2" y="4" width="1" height="1" fill="#69675d"/>
+        </svg>
+        <span class="brand-title">math club</span>
+      </a>
+
+      <nav class="nav" aria-label="sections">
+        <a href="../index.html#active">plot</a>
+        <a href="../index.html#seeds">seeds</a>
+        <a href="../index.html#harvested">harvested</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="topic-hero">
+      <a class="back-link" href="../index.html#harvested">← back</a>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <h1 class="plot-name" style="margin:0;">Bayesian Nonparametrics</h1>
+        <span class="tag tag-done">harvested</span>
+      </div>
+      <div class="plot-meta" style="border-top:0; padding-top:10px;">
+        <span>Jun – Aug 2026</span>
+      </div>
+    </div>
+
+    <div class="topic-note-wrap">
+      <div class="topic-note-box">
+        <p>Placeholder reflection. Our first plot together. Dirichlet processes, stick-breaking, and the Chinese restaurant metaphor gave us a useful shared vocabulary for thinking about models whose capacity grows with data.</p>
+        <p>Most of us didn't want to spend another month on the heavier measure-theoretic proofs, so we wrapped up cleanly and started the next cycle.</p>
+      </div>
+    </div>
+
+    <section>
+      <div class="workbench">
+        <div class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">resources</h3>
+          </div>
+          <div class="res-row">
+            <div>
+              <div class="res-title"><a href="https://www.stats.ox.ac.uk/~teh/research/npbayes/Teh2010a.pdf" target="_blank" rel="noopener">Dirichlet Processes (Yee Whye Teh) ↗</a></div>
+              <div class="res-note">short overview note</div>
+            </div>
+            <span class="res-kind">notes</span>
+          </div>
+          <div class="res-row">
+            <div>
+              <div class="res-title"><a href="https://gaussianprocess.org/gpml/" target="_blank" rel="noopener">Gaussian Processes for Machine Learning ↗</a></div>
+              <div class="res-note">selected chapters on priors over functions</div>
+            </div>
+            <span class="res-kind">book</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">open questions</h3>
+          </div>
+          <div class="q-row">
+            <div class="q-vote"><span class="vote-score pos">2</span></div>
+            <div class="q-body">
+              <p class="q-text">When is a nonparametric prior actually easier to reason about than an overparameterized neural net?</p>
+              <div class="q-controls">
+                <button class="q-link-btn" type="button" data-toggle="b1">1 answer ▸</button>
+              </div>
+              <div class="q-answers" id="b1">
+                <div class="q-answer-item">Mainly in small-data regimes where you want explicit uncertainty and an interpretable exchangeability assumption.</div>
+              </div>
+            </div>
+          </div>
+          <div class="q-row">
+            <div class="q-vote"><span class="vote-score">1</span></div>
+            <div class="q-body"><p class="q-text">Placeholder question — how sensitive is DP clustering to the concentration parameter in practice?</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <span>math club</span>
+      <span>users, resources &amp; notes via git commit</span>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll("[data-toggle]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const panel = document.getElementById(btn.dataset.toggle);
+        if (!panel) return;
+        const open = panel.classList.toggle("open");
+        btn.textContent = btn.textContent.replace(/[▸▾]/, open ? "▾" : "▸");
+      });
+    });
+  </script>
+
+</body>
+</html>

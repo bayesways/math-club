@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>math club</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="#top" class="brand">
+        <svg class="brand-mark" viewBox="0 0 6 6" aria-hidden="true">
+          <rect x="0" y="0" width="6" height="6" fill="#1d1e1a"/>
+          <rect x="1" y="1" width="4" height="1" fill="#6f875d"/>
+          <rect x="1" y="2" width="1" height="1" fill="#546646"/>
+          <rect x="2" y="2" width="2" height="1" fill="#7c7d73"/>
+          <rect x="4" y="2" width="1" height="1" fill="#546646"/>
+          <rect x="1" y="3" width="4" height="2" fill="#8d8a7e"/>
+          <rect x="2" y="4" width="1" height="1" fill="#69675d"/>
+        </svg>
+        <span class="brand-title">math club</span>
+      </a>
+
+      <nav class="nav" aria-label="sections">
+        <a href="#active">plot</a>
+        <a href="#seeds">seeds</a>
+        <a href="#harvested">harvested</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="wrap">
+
+    <!-- 01. ACTIVE PLOT -->
+    <section id="active">
+      <div class="section-head">
+        <div class="section-title-group">
+          <span class="section-idx">[01]</span>
+          <h1 class="section-title">Active plot</h1>
+        </div>
+        <span class="tag tag-active"><span class="tag-dot"></span>growing</span>
+      </div>
+
+      <div class="plot-summary">
+        <h2 class="plot-name" id="active-title"></h2>
+        <p class="plot-desc" id="active-summary"></p>
+        <div class="plot-meta">
+          <a id="active-anchor" href="#" target="_blank" rel="noopener"></a>
+          <span id="active-started"></span>
+        </div>
+      </div>
+
+      <div class="workbench">
+        <div class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">resources</h3>
+            <button class="btn" id="toggle-res-form" type="button">+ add</button>
+          </div>
+          <div id="res-list"></div>
+          <form class="quick-form" id="res-form">
+            <textarea id="res-raw" rows="2" placeholder="Title on first line. Optional URL or note below." required></textarea>
+            <div class="quick-form-actions">
+              <button class="btn btn-quiet" type="button" id="cancel-res-form">cancel</button>
+              <button class="btn btn-solid" type="submit">add</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">questions</h3>
+            <button class="btn" id="toggle-q-form" type="button">+ ask</button>
+          </div>
+          <div id="q-list"></div>
+          <form class="quick-form" id="q-form">
+            <textarea id="q-text" rows="2" placeholder="Write a question..." required></textarea>
+            <div class="quick-form-actions">
+              <button class="btn btn-quiet" type="button" id="cancel-q-form">cancel</button>
+              <button class="btn btn-solid" type="submit">add</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="pulse-panel" aria-label="ripeness">
+        <div class="panel-head">
+          <h3 class="panel-title">ripeness</h3>
+        </div>
+        <div class="pulse-grid" id="pulse-grid"></div>
+        <div class="pulse-bar-wrap">
+          <div class="pulse-bar" id="pulse-bar"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02. NEXT SEEDS -->
+    <section id="seeds">
+      <div class="section-head">
+        <div class="section-title-group">
+          <span class="section-idx">[02]</span>
+          <h2 class="section-title">Next seeds</h2>
+        </div>
+        <button class="btn" id="toggle-seed-form" type="button">+ plant</button>
+      </div>
+
+      <div class="seed-list" id="seed-list"></div>
+
+      <form class="quick-form standalone" id="seed-form">
+        <textarea id="seed-raw" rows="3" placeholder="First line is title. Remaining lines are notes or links." required></textarea>
+        <div class="quick-form-actions">
+          <button class="btn btn-quiet" type="button" id="cancel-seed-form">cancel</button>
+          <button class="btn btn-solid" type="submit">plant</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 03. HARVESTED -->
+    <section id="harvested">
+      <div class="section-head">
+        <div class="section-title-group">
+          <span class="section-idx">[03]</span>
+          <h2 class="section-title">Harvested</h2>
+        </div>
+      </div>
+
+      <div class="harvest-list" id="harvest-list"></div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <span>editable here: resources · questions · answers · seeds · watering · ripeness</span>
+      <span>users &amp; notes via git commit</span>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const STORAGE_KEY = "math_club_state_v2";
+    const MY_Q_VOTES_KEY = "math_club_q_votes_v2";
+    const MY_SEED_VOTES_KEY = "math_club_seed_votes_v2";
+
+    /* Committed club data (resources, members, active topic, harvested pages) */
+    const COMMITTED = {
+      /* Fixed member list — modify only via pull request */
+      members: [
+        { id: "m1", name: "A" },
+        { id: "m2", name: "E" },
+        { id: "m3", name: "K" },
+        { id: "m4", name: "M" },
+        { id: "m5", name: "R" },
+        { id: "m6", name: "S" }
+      ],
+      active: {
+        title: "Mechanistic Interpretability",
+        summary: "Exploring how neural networks represent features and circuits internally, anchored loosely to Stanford's CS221M course site.",
+        anchorUrl: "https://cs221m.github.io",
+        anchorLabel: "cs221m.github.io ↗",
+        started: "2026-11-12",
+        resources: [
+          {
+            title: "CS221M — Mechanistic Interpretability",
+            type: "course",
+            url: "https://cs221m.github.io",
+            note: "course outline and reading pool"
+          },
+          {
+            title: "Toy Models of Superposition",
+            type: "paper",
+            url: "https://transformer-circuits.pub/2022/toy_model/index.html",
+            note: "geometric picture of polysemanticity"
+          },
+          {
+            title: "A Mathematical Framework for Transformer Circuits",
+            type: "post",
+            url: "https://transformer-circuits.pub/2021/framework/index.html",
+            note: "OV / QK decomposition"
+          },
+          {
+            title: "Towards Monosemanticity (SAEs)",
+            type: "paper",
+            url: "https://transformer-circuits.pub/2023/monosemantic-features/index.html",
+            note: "sparse dictionary learning on activations"
+          }
+        ]
+      },
+      harvested: [
+        {
+          title: "Diffusion & Score-Based Models",
+          period: "Sep – Oct 2026",
+          href: "topics/diffusion-score-models.html",
+          excerpt: "Solid geometric picture of score matching and reverse-time SDEs before curiosity shifted toward internal representations."
+        },
+        {
+          title: "Bayesian Nonparametrics",
+          period: "Jun – Aug 2026",
+          href: "topics/bayesian-nonparametrics.html",
+          excerpt: "First plot together. Good vocabulary for unbounded complexity without going deep into measure-theoretic proofs."
+        }
+      ],
+      defaultDynamic: {
+        resources: [],
+        pulseVotes: {},
+        questions: [
+          {
+            id: "q1",
+            text: "When does a 'circuit' stay causal under distribution shift vs. just fitting a probe?",
+            votes: 3,
+            answers: [
+              "Path patching holds up on the original task distribution, but usually degrades quickly once prompt templates shift.",
+              "A useful check is whether the circuit still recovers the behavior after swapping semantically equivalent inputs."
+            ]
+          },
+          {
+            id: "q2",
+            text: "What is the cleanest formal statement of the linear representation hypothesis?",
+            votes: 2,
+            answers: []
+          },
+          {
+            id: "q3",
+            text: "Are SAE features mostly artifacts of sparsity penalties or stable across seeds?",
+            votes: 2,
+            answers: []
+          }
+        ],
+        seeds: [
+          {
+            id: "s1",
+            title: "Optimal Transport & Geometry",
+            body: "https://computationalot.github.io\nStrong visual intuition bridging analysis, probability, and ML.",
+            score: 4
+          },
+          {
+            id: "s2",
+            title: "Category Theory for ML",
+            body: "Worth doing if we find a course anchored in concrete examples.",
+            score: 2
+          },
+          {
+            id: "s3",
+            title: "Active Inference & Free Energy",
+            body: "Curious whether the math behind it is cleaner than the hype.",
+            score: 1
+          }
+        ]
+      }
+    };
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : structuredClone(fallback);
+      } catch {
+        return structuredClone(fallback);
+      }
+    }
+
+    function saveJSON(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch {
+        // ignore quota errors
+      }
+    }
+
+    let state = { ...structuredClone(COMMITTED.defaultDynamic), ...loadJSON(STORAGE_KEY, {}) };
+    if (!state.pulseVotes || typeof state.pulseVotes !== "object") state.pulseVotes = {};
+    // Migrate legacy state.pulse array into pulseVotes map while keeping COMMITTED.members authoritative
+    if (Array.isArray(state.pulse)) {
+      for (const m of state.pulse) {
+        if (m && m.id && !state.pulseVotes[m.id] && (m.vote === "stay" || m.vote === "move" || m.vote === "neutral")) {
+          state.pulseVotes[m.id] = m.vote;
+        }
+      }
+      delete state.pulse;
+    }
+    let myQVotes = loadJSON(MY_Q_VOTES_KEY, {});
+    let mySeedVotes = loadJSON(MY_SEED_VOTES_KEY, {});
+    let collapsedAnswerIds = new Set();
+    let openAnswerFormIds = new Set();
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function safeUrl(url) {
+      return /^https?:\/\//i.test(String(url || "").trim()) ? String(url).trim() : "";
+    }
+
+    function linkify(text) {
+      const escaped = escapeHtml(text);
+      return escaped.replace(
+        /(https?:\/\/[^\s<]+?)([.,;:!?)\]]*(?=\s|$))/g,
+        '<a href="$1" target="_blank" rel="noopener">$1 ↗</a>$2'
+      );
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove("show"), 1600);
+    }
+
+    function renderActive() {
+      const a = COMMITTED.active;
+      document.getElementById("active-title").textContent = a.title;
+      document.getElementById("active-summary").textContent = a.summary;
+      const anchor = document.getElementById("active-anchor");
+      anchor.href = a.anchorUrl;
+      anchor.textContent = a.anchorLabel;
+      document.getElementById("active-started").textContent = a.started;
+
+      const allResources = [
+        ...COMMITTED.active.resources,
+        ...(Array.isArray(state.resources) ? state.resources : [])
+      ];
+
+      document.getElementById("res-list").innerHTML = allResources.map(r => {
+        const href = safeUrl(r.url);
+        const titleHtml = href
+          ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(r.title)} ↗</a>`
+          : escapeHtml(r.title);
+        return `
+        <div class="res-row">
+          <div>
+            <div class="res-title">${titleHtml}</div>
+            ${r.note ? `<div class="res-note">${escapeHtml(r.note)}</div>` : ""}
+          </div>
+          ${r.type ? `<span class="res-kind">${escapeHtml(r.type)}</span>` : ""}
+        </div>
+      `;
+      }).join("");
+    }
+
+    function renderQuestions() {
+      const list = document.getElementById("q-list");
+      const sorted = state.questions.slice().sort((a, b) => (b.votes || 0) - (a.votes || 0));
+
+      list.innerHTML = sorted.map(q => {
+        const mine = myQVotes[q.id] === 1;
+        const answers = Array.isArray(q.answers) ? q.answers : [];
+        const isOpen = !collapsedAnswerIds.has(q.id);
+        const isFormOpen = openAnswerFormIds.has(q.id);
+        const countLabel = answers.length === 1 ? "1 answer" : `${answers.length} answers`;
+        return `
+          <div class="q-row">
+            <div class="q-vote">
+              <button
+                class="vote-arrow ${mine ? "active-up" : ""}"
+                type="button"
+                data-q-up="${escapeHtml(q.id)}"
+                aria-label="Upvote question"
+              >▲</button>
+              <span class="vote-score ${(q.votes || 0) > 0 ? "pos" : ""}">${q.votes || 0}</span>
+            </div>
+            <div class="q-body">
+              <p class="q-text">${escapeHtml(q.text)}</p>
+              <div class="q-controls">
+                ${answers.length ? `<button class="q-link-btn" type="button" data-q-toggle="${escapeHtml(q.id)}">${countLabel} ${isOpen ? "▾" : "▸"}</button>` : ""}
+                <button class="q-link-btn" type="button" data-q-reply="${escapeHtml(q.id)}">+ answer</button>
+              </div>
+              ${answers.length ? `
+                <div class="q-answers ${isOpen ? "open" : ""}">
+                  ${answers.map(a => `<div class="q-answer-item">${linkify(a)}</div>`).join("")}
+                </div>
+              ` : ""}
+              <form class="q-answer-form ${isFormOpen ? "open" : ""}" data-q-form="${escapeHtml(q.id)}">
+                <textarea rows="2" placeholder="Write an answer..." required></textarea>
+                <div class="quick-form-actions">
+                  <button class="btn btn-quiet" type="button" data-q-cancel="${escapeHtml(q.id)}">cancel</button>
+                  <button class="btn btn-solid" type="submit">save</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll("[data-q-up]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.qUp;
+          const q = state.questions.find(x => x.id === id);
+          if (!q) return;
+          const prev = myQVotes[id] === 1 ? 1 : 0;
+          const next = prev ? 0 : 1;
+          q.votes = (q.votes || 0) - prev + next;
+          myQVotes[id] = next;
+          saveJSON(MY_Q_VOTES_KEY, myQVotes);
+          saveJSON(STORAGE_KEY, state);
+          renderQuestions();
+        });
+      });
+
+      list.querySelectorAll("[data-q-toggle]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.qToggle;
+          if (collapsedAnswerIds.has(id)) collapsedAnswerIds.delete(id);
+          else collapsedAnswerIds.add(id);
+          renderQuestions();
+        });
+      });
+
+      list.querySelectorAll("[data-q-reply]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.qReply;
+          if (openAnswerFormIds.has(id)) openAnswerFormIds.delete(id);
+          else openAnswerFormIds.add(id);
+          renderQuestions();
+        });
+      });
+
+      list.querySelectorAll("[data-q-cancel]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          openAnswerFormIds.delete(btn.dataset.qCancel);
+          renderQuestions();
+        });
+      });
+
+      list.querySelectorAll("[data-q-form]").forEach(form => {
+        form.addEventListener("submit", e => {
+          e.preventDefault();
+          const id = form.dataset.qForm;
+          const q = state.questions.find(x => x.id === id);
+          const text = form.querySelector("textarea").value.trim();
+          if (!q || !text) return;
+          if (!Array.isArray(q.answers)) q.answers = [];
+          q.answers.push(text);
+          openAnswerFormIds.delete(id);
+          collapsedAnswerIds.delete(id);
+          saveJSON(STORAGE_KEY, state);
+          renderQuestions();
+          toast("answer added");
+        });
+      });
+    }
+
+    function ripenessGlyph(vote) {
+      if (vote === "stay") {
+        // growing: voxel tree
+        return `<svg class="ripeness-glyph" viewBox="0 0 12 12" aria-hidden="true">
+          <!-- canopy -->
+          <rect x="4" y="1" width="4" height="1" fill="#6f875d"/>
+          <rect x="2" y="2" width="8" height="2" fill="#546646"/>
+          <rect x="3" y="2" width="3" height="1" fill="#6f875d"/>
+          <rect x="7" y="2" width="2" height="1" fill="#6f875d"/>
+          <rect x="1" y="4" width="10" height="2" fill="#546646"/>
+          <rect x="2" y="4" width="4" height="1" fill="#6f875d"/>
+          <rect x="8" y="4" width="2" height="1" fill="#3f4e34"/>
+          <rect x="2" y="6" width="8" height="1" fill="#3f4e34"/>
+          <rect x="4" y="6" width="2" height="1" fill="#546646"/>
+          <!-- trunk -->
+          <rect x="5" y="7" width="2" height="4" fill="#6f533c"/>
+          <rect x="5" y="7" width="1" height="4" fill="#846449"/>
+          <!-- soil -->
+          <rect x="3" y="11" width="6" height="1" fill="#5e503f"/>
+        </svg>`;
+      }
+      if (vote === "move") {
+        // ripe: leafy branch with ripe apples
+        return `<svg class="ripeness-glyph" viewBox="0 0 12 12" aria-hidden="true">
+          <!-- leaves above branch -->
+          <rect x="2" y="1" width="3" height="2" fill="#546646"/>
+          <rect x="3" y="1" width="2" height="1" fill="#6f875d"/>
+          <rect x="6" y="1" width="4" height="2" fill="#546646"/>
+          <rect x="7" y="1" width="2" height="1" fill="#6f875d"/>
+          <rect x="4" y="2" width="2" height="1" fill="#3f4e34"/>
+          <!-- woody branch -->
+          <rect x="0" y="3" width="11" height="2" fill="#6f533c"/>
+          <rect x="0" y="3" width="11" height="1" fill="#846449"/>
+          <rect x="9" y="2" width="2" height="1" fill="#6f533c"/>
+          <!-- stems -->
+          <rect x="3" y="5" width="1" height="1" fill="#546646"/>
+          <rect x="8" y="5" width="1" height="2" fill="#546646"/>
+          <!-- left ripe apple -->
+          <rect x="2" y="6" width="3" height="3" fill="#9e5a42"/>
+          <rect x="1" y="7" width="5" height="1" fill="#9e5a42"/>
+          <rect x="2" y="6" width="1" height="1" fill="#c98067"/>
+          <rect x="3" y="9" width="1" height="1" fill="#7c422e"/>
+          <!-- right ripe apple -->
+          <rect x="7" y="7" width="3" height="3" fill="#9e5a42"/>
+          <rect x="6" y="8" width="5" height="1" fill="#9e5a42"/>
+          <rect x="7" y="7" width="1" height="1" fill="#c98067"/>
+          <rect x="8" y="10" width="1" height="1" fill="#7c422e"/>
+        </svg>`;
+      }
+      // seed: little sprout in soil ("neutral")
+      return `<svg class="ripeness-glyph" viewBox="0 0 12 12" aria-hidden="true">
+        <!-- leaves -->
+        <rect x="2" y="5" width="3" height="1" fill="#6f875d"/>
+        <rect x="3" y="6" width="2" height="1" fill="#546646"/>
+        <rect x="7" y="4" width="3" height="1" fill="#6f875d"/>
+        <rect x="7" y="5" width="2" height="1" fill="#546646"/>
+        <!-- stem -->
+        <rect x="5" y="6" width="2" height="1" fill="#6f875d"/>
+        <rect x="5" y="7" width="2" height="3" fill="#546646"/>
+        <rect x="6" y="7" width="1" height="3" fill="#3f4e34"/>
+        <!-- soil mound -->
+        <rect x="3" y="10" width="6" height="1" fill="#7d6850"/>
+        <rect x="2" y="11" width="8" height="1" fill="#5e503f"/>
+      </svg>`;
+    }
+
+    function renderPulse() {
+      const grid = document.getElementById("pulse-grid");
+      const labels = { neutral: "seed", stay: "growing", move: "ripe" };
+      const normalize = v => (v === "stay" || v === "move") ? v : "neutral";
+      const members = COMMITTED.members;
+      grid.innerHTML = members.map(m => {
+        const v = normalize(state.pulseVotes[m.id]);
+        return `
+        <button class="vote-slot" type="button" data-vote="${v}" data-pulse-id="${escapeHtml(m.id)}">
+          ${ripenessGlyph(v)}
+          <span class="vote-member">${escapeHtml(m.name)}</span>
+          <span class="vote-label">${labels[v]}</span>
+        </button>
+      `;
+      }).join("");
+
+      grid.querySelectorAll("[data-pulse-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const order = ["neutral", "stay", "move"];
+          const id = btn.dataset.pulseId;
+          if (!members.some(x => x.id === id)) return;
+          state.pulseVotes[id] = order[(order.indexOf(normalize(state.pulseVotes[id])) + 1) % order.length];
+          saveJSON(STORAGE_KEY, state);
+          renderPulse();
+        });
+      });
+
+      const total = members.length || 1;
+      const seed = members.filter(m => normalize(state.pulseVotes[m.id]) === "neutral").length;
+      const growing = members.filter(m => normalize(state.pulseVotes[m.id]) === "stay").length;
+      const ripe = members.filter(m => normalize(state.pulseVotes[m.id]) === "move").length;
+
+      document.getElementById("pulse-bar").innerHTML = `
+        <div class="pulse-seg-neutral" style="width:${(seed / total) * 100}%"></div>
+        <div class="pulse-seg-stay" style="width:${(growing / total) * 100}%"></div>
+        <div class="pulse-seg-move" style="width:${(ripe / total) * 100}%"></div>
+      `;
+    }
+
+    function potSvg(score) {
+      let plant = "";
+      let soil = "#7d6850";
+      if (score < 0) {
+        // dry cracked soil, tiny wilted nub
+        soil = "#8f7a64";
+        plant = `
+          <rect x="4" y="6" width="2" height="1" fill="#8c7b53"/>
+          <rect x="3" y="5" width="1" height="1" fill="#8c7b53"/>
+        `;
+      } else if (score === 0) {
+        // dormant seed resting on soil
+        plant = `<rect x="4" y="6" width="2" height="1" fill="#8c7b53"/>`;
+      } else if (score === 1) {
+        // tiny shoot
+        soil = "#5e503f";
+        plant = `
+          <rect x="4" y="5" width="1" height="2" fill="#546646"/>
+          <rect x="5" y="4" width="1" height="1" fill="#6f875d"/>
+        `;
+      } else if (score <= 3) {
+        // two-leaf sprout
+        soil = "#4d4234";
+        plant = `
+          <rect x="4" y="4" width="2" height="3" fill="#546646"/>
+          <rect x="2" y="3" width="2" height="1" fill="#6f875d"/>
+          <rect x="6" y="3" width="2" height="1" fill="#6f875d"/>
+        `;
+      } else if (score <= 5) {
+        // fuller leafy plant
+        soil = "#3f382e";
+        plant = `
+          <rect x="4" y="2" width="2" height="5" fill="#546646"/>
+          <rect x="2" y="3" width="2" height="2" fill="#6f875d"/>
+          <rect x="6" y="3" width="2" height="2" fill="#6f875d"/>
+          <rect x="3" y="1" width="1" height="1" fill="#6f875d"/>
+          <rect x="6" y="1" width="1" height="1" fill="#6f875d"/>
+        `;
+      } else {
+        // blooming voxel bud
+        soil = "#3a3830";
+        plant = `
+          <rect x="4" y="2" width="2" height="5" fill="#546646"/>
+          <rect x="2" y="4" width="2" height="1" fill="#6f875d"/>
+          <rect x="6" y="4" width="2" height="1" fill="#6f875d"/>
+          <rect x="3" y="1" width="4" height="2" fill="#4b7485"/>
+          <rect x="4" y="0" width="2" height="1" fill="#d7e4e8"/>
+        `;
+      }
+      return `<svg class="pot-svg" viewBox="0 0 10 12" aria-hidden="true">
+        ${plant}
+        <rect x="1" y="7" width="8" height="1" fill="#9e5a42"/>
+        <rect x="2" y="7" width="6" height="1" fill="${soil}"/>
+        <rect x="2" y="8" width="6" height="3" fill="#9e5a42"/>
+        <rect x="3" y="8" width="1" height="3" fill="#b36d53"/>
+        <rect x="3" y="11" width="4" height="1" fill="#7c422e"/>
+      </svg>`;
+    }
+
+    function dropIcon() {
+      return `<svg class="drop-icon" viewBox="0 0 6 6" aria-hidden="true">
+        <rect x="2" y="0" width="2" height="1" fill="currentColor"/>
+        <rect x="1" y="1" width="4" height="2" fill="currentColor"/>
+        <rect x="0" y="3" width="6" height="2" fill="currentColor"/>
+        <rect x="1" y="5" width="4" height="1" fill="currentColor"/>
+      </svg>`;
+    }
+
+    function waterGauge(score) {
+      const levels = 6;
+      const pips = [];
+      for (let i = 0; i < levels; i++) {
+        let cls = "";
+        if (score > 0 && i < Math.min(score, levels)) cls = "filled";
+        else if (score < 0 && i === 0) cls = "dry";
+        pips.push(`<span class="water-pip ${cls}"></span>`);
+      }
+      return `<div class="water-gauge" aria-hidden="true">${pips.join("")}</div>`;
+    }
+
+    function renderSeeds() {
+      const list = document.getElementById("seed-list");
+      const sorted = state.seeds.slice().sort((a, b) => (b.score || 0) - (a.score || 0));
+
+      list.innerHTML = sorted.map(s => {
+        const watered = mySeedVotes[s.id] === 1;
+        const score = s.score || 0;
+        const waterLabel = score === 1 ? "1 drop" : `${score} drops`;
+        return `
+          <div class="seed-row">
+            <button
+              class="seed-pot-btn ${watered ? "watered" : ""}"
+              type="button"
+              data-seed-id="${escapeHtml(s.id)}"
+              aria-pressed="${watered ? "true" : "false"}"
+              aria-label="${watered ? "Remove water from" : "Water"} ${escapeHtml(s.title)} (${escapeHtml(waterLabel)})"
+              title="${escapeHtml(waterLabel)} — click to ${watered ? "remove water" : "water"}"
+            >
+              <div class="seed-pot-visual">
+                ${potSvg(score)}
+                ${waterGauge(score)}
+              </div>
+              <span class="water-hint">${dropIcon()}${watered ? "watered" : "water"}</span>
+            </button>
+            <div class="seed-body">
+              <div class="seed-title">${linkify(s.title)}</div>
+              ${s.body ? `<div class="seed-note">${linkify(s.body)}</div>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll("[data-seed-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.seedId;
+          const seed = state.seeds.find(x => x.id === id);
+          if (!seed) return;
+          const prev = mySeedVotes[id] || 0;
+          const next = prev === 1 ? 0 : 1;
+          seed.score = Math.max(0, (seed.score || 0) - prev + next);
+          mySeedVotes[id] = next;
+          saveJSON(MY_SEED_VOTES_KEY, mySeedVotes);
+          saveJSON(STORAGE_KEY, state);
+          renderSeeds();
+        });
+      });
+    }
+
+    function renderHarvested() {
+      document.getElementById("harvest-list").innerHTML = COMMITTED.harvested.map(p => `
+        <a class="harvest-link" href="${escapeHtml(p.href)}">
+          <div class="harvest-top">
+            <h3 class="harvest-title">${escapeHtml(p.title)} →</h3>
+            <span class="harvest-period">${escapeHtml(p.period)}</span>
+          </div>
+          <p class="harvest-excerpt">${escapeHtml(p.excerpt)}</p>
+        </a>
+      `).join("");
+    }
+
+    function bindDrawer(toggleId, formId, cancelId) {
+      const toggle = document.getElementById(toggleId);
+      const form = document.getElementById(formId);
+      const cancel = document.getElementById(cancelId);
+      toggle.addEventListener("click", () => form.classList.toggle("open"));
+      cancel.addEventListener("click", () => form.classList.remove("open"));
+    }
+
+    bindDrawer("toggle-res-form", "res-form", "cancel-res-form");
+    bindDrawer("toggle-q-form", "q-form", "cancel-q-form");
+    bindDrawer("toggle-seed-form", "seed-form", "cancel-seed-form");
+
+    document.getElementById("res-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const raw = document.getElementById("res-raw").value.trim();
+      if (!raw) return;
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const title = lines[0];
+      if (!title) return;
+      let url = "";
+      const noteParts = [];
+      for (const line of lines.slice(1)) {
+        if (!url && /^https?:\/\/\S+$/i.test(line)) {
+          url = line;
+        } else {
+          const m = line.match(/https?:\/\/\S+/i);
+          if (!url && m) {
+            url = m[0];
+            const rest = line.replace(m[0], "").trim();
+            if (rest) noteParts.push(rest);
+          } else {
+            noteParts.push(line);
+          }
+        }
+      }
+      if (!Array.isArray(state.resources)) state.resources = [];
+      state.resources.push({ title, url, note: noteParts.join(" "), type: url ? "link" : "" });
+      saveJSON(STORAGE_KEY, state);
+      e.target.reset();
+      e.target.classList.remove("open");
+      renderActive();
+      toast("resource added");
+    });
+
+    document.getElementById("q-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const text = document.getElementById("q-text").value.trim();
+      if (!text) return;
+      const id = "q" + Date.now();
+      state.questions.push({ id, text, votes: 1, answers: [] });
+      myQVotes[id] = 1;
+      saveJSON(MY_Q_VOTES_KEY, myQVotes);
+      saveJSON(STORAGE_KEY, state);
+      e.target.reset();
+      e.target.classList.remove("open");
+      renderQuestions();
+      toast("question added");
+    });
+
+    document.getElementById("seed-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const raw = document.getElementById("seed-raw").value.trim();
+      if (!raw) return;
+      const lines = raw.split(/\r?\n/);
+      const title = lines[0].trim();
+      const body = lines.slice(1).join("\n").trim();
+      if (!title) return;
+      const id = "s" + Date.now();
+      state.seeds.push({ id, title, body, score: 1 });
+      mySeedVotes[id] = 1;
+      saveJSON(MY_SEED_VOTES_KEY, mySeedVotes);
+      saveJSON(STORAGE_KEY, state);
+      e.target.reset();
+      e.target.classList.remove("open");
+      renderSeeds();
+      toast("seed planted");
+    });
+
+    renderActive();
+    renderQuestions();
+    renderPulse();
+    renderSeeds();
+    renderHarvested();
+  </script>
+</body>
+</html>
