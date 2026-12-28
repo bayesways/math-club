@@ -151,8 +151,23 @@
     const SYNC_URL = "https://api.npoint.io/d1e8192b62350e68ba69";
 
     const STORAGE_KEY = "math_club_state_v4";
+    const CLIENT_ID_KEY = "math_club_client_id_v1";
     const MY_Q_VOTES_KEY = "math_club_q_votes_v2";
     const MY_SEED_VOTES_KEY = "math_club_seed_votes_v2";
+
+    function getClientId() {
+      try {
+        let id = localStorage.getItem(CLIENT_ID_KEY);
+        if (!id) {
+          id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+          localStorage.setItem(CLIENT_ID_KEY, id);
+        }
+        return id;
+      } catch {
+        return "c_anon";
+      }
+    }
+    const CLIENT_ID = getClientId();
 
     /* Committed club data (resources, members, active topic, harvested pages) */
     const COMMITTED = {
@@ -246,7 +261,38 @@
       return result;
     }
 
-    function mergeStates(base, incoming) {
+    function mergeVoterSet(remoteIds, localIds, preserveLocalSelf) {
+      const set = new Set([
+        ...(Array.isArray(remoteIds) ? remoteIds : []),
+        ...(Array.isArray(localIds) ? localIds : [])
+      ]);
+      if (preserveLocalSelf) {
+        const localHas = Array.isArray(localIds) && localIds.includes(CLIENT_ID);
+        if (localHas) set.add(CLIENT_ID);
+        else set.delete(CLIENT_ID);
+      }
+      return Array.from(set);
+    }
+
+    function normalizeQuestion(q) {
+      if (Array.isArray(q.votedBy)) {
+        const baseVotes = Number(q.baseVotes || 0);
+        return { ...q, baseVotes, votedBy: Array.from(new Set(q.votedBy)), votes: baseVotes + new Set(q.votedBy).size };
+      }
+      const baseVotes = Number(q.votes || 0);
+      return { ...q, baseVotes, votedBy: [], votes: baseVotes };
+    }
+
+    function normalizeSeed(s) {
+      if (Array.isArray(s.wateredBy)) {
+        const baseScore = Number(s.baseScore || 0);
+        return { ...s, baseScore, wateredBy: Array.from(new Set(s.wateredBy)), score: baseScore + new Set(s.wateredBy).size };
+      }
+      const baseScore = Number(s.score || 0);
+      return { ...s, baseScore, wateredBy: [], score: baseScore };
+    }
+
+    function mergeStates(base, incoming, preserveLocalSelf = true) {
       const resKey = r => r.id || `${r.title || ""}|${r.url || ""}|${r.note || ""}`;
       const resources = mergeByKey(base.resources, incoming.resources, resKey);
 
@@ -255,17 +301,27 @@
         incoming.questions,
         q => q.id || q.text,
         (a, b) => {
-          const answers = mergeByKey(a.answers, b.answers, x => String(x).trim());
-          return { ...a, votes: Math.max(a.votes || 0, b.votes || 0), answers };
+          const na = normalizeQuestion(a);
+          const nb = normalizeQuestion(b);
+          const answers = mergeByKey(na.answers, nb.answers, x => String(x).trim());
+          const votedBy = mergeVoterSet(na.votedBy, nb.votedBy, preserveLocalSelf);
+          const baseVotes = Math.max(na.baseVotes, nb.baseVotes);
+          return { ...na, baseVotes, votedBy, votes: baseVotes + votedBy.length, answers };
         }
-      );
+      ).map(normalizeQuestion);
 
       const seeds = mergeByKey(
         base.seeds,
         incoming.seeds,
         s => s.id || s.title,
-        (a, b) => ({ ...a, score: Math.max(a.score || 0, b.score || 0) })
-      );
+        (a, b) => {
+          const na = normalizeSeed(a);
+          const nb = normalizeSeed(b);
+          const wateredBy = mergeVoterSet(na.wateredBy, nb.wateredBy, preserveLocalSelf);
+          const baseScore = Math.max(na.baseScore, nb.baseScore);
+          return { ...na, baseScore, wateredBy, score: baseScore + wateredBy.length };
+        }
+      ).map(normalizeSeed);
 
       const pulseVotes = {
         ...normalizePulseVotes(base.pulseVotes),
@@ -318,7 +374,7 @@
         if (!res.ok) throw new Error("load failed");
         const remote = await res.json();
         if (remote && typeof remote === "object") {
-          state = mergeStates(COMMITTED.defaultDynamic, remote);
+          state = mergeStates(COMMITTED.defaultDynamic, remote, false);
           saveJSON(STORAGE_KEY, state);
           renderAll();
         }
@@ -524,7 +580,8 @@
       }
 
       list.innerHTML = sorted.map(q => {
-        const mine = myQVotes[q.id] === 1;
+        const nq = normalizeQuestion(q);
+        const mine = nq.votedBy.includes(CLIENT_ID);
         const answers = Array.isArray(q.answers) ? q.answers : [];
         const isOpen = !collapsedAnswerIds.has(q.id);
         const isFormOpen = openAnswerFormIds.has(q.id);
@@ -566,13 +623,13 @@
       list.querySelectorAll("[data-q-up]").forEach(btn => {
         btn.addEventListener("click", () => {
           const id = btn.dataset.qUp;
-          const q = state.questions.find(x => x.id === id);
-          if (!q) return;
-          const prev = myQVotes[id] === 1 ? 1 : 0;
-          const next = prev ? 0 : 1;
-          q.votes = (q.votes || 0) - prev + next;
-          myQVotes[id] = next;
-          saveJSON(MY_Q_VOTES_KEY, myQVotes);
+          const idx = state.questions.findIndex(x => x.id === id);
+          if (idx === -1) return;
+          const q = normalizeQuestion(state.questions[idx]);
+          const has = q.votedBy.includes(CLIENT_ID);
+          q.votedBy = has ? q.votedBy.filter(x => x !== CLIENT_ID) : [...q.votedBy, CLIENT_ID];
+          q.votes = q.baseVotes + q.votedBy.length;
+          state.questions[idx] = q;
           persistState();
           renderQuestions();
         });
@@ -816,8 +873,9 @@
       }
 
       list.innerHTML = sorted.map(s => {
-        const watered = mySeedVotes[s.id] === 1;
-        const score = s.score || 0;
+        const ns = normalizeSeed(s);
+        const watered = ns.wateredBy.includes(CLIENT_ID);
+        const score = ns.score;
         const waterLabel = score === 1 ? "1 drop" : `${score} drops`;
         return `
           <div class="seed-row">
@@ -849,13 +907,13 @@
       list.querySelectorAll("[data-seed-id]").forEach(btn => {
         btn.addEventListener("click", () => {
           const id = btn.dataset.seedId;
-          const seed = state.seeds.find(x => x.id === id);
-          if (!seed) return;
-          const prev = mySeedVotes[id] || 0;
-          const next = prev === 1 ? 0 : 1;
-          seed.score = Math.max(0, (seed.score || 0) - prev + next);
-          mySeedVotes[id] = next;
-          saveJSON(MY_SEED_VOTES_KEY, mySeedVotes);
+          const idx = state.seeds.findIndex(x => x.id === id);
+          if (idx === -1) return;
+          const seed = normalizeSeed(state.seeds[idx]);
+          const has = seed.wateredBy.includes(CLIENT_ID);
+          seed.wateredBy = has ? seed.wateredBy.filter(x => x !== CLIENT_ID) : [...seed.wateredBy, CLIENT_ID];
+          seed.score = seed.baseScore + seed.wateredBy.length;
+          state.seeds[idx] = seed;
           persistState();
           renderSeeds();
         });
@@ -940,9 +998,7 @@
       const text = document.getElementById("q-text").value.trim();
       if (!text) return;
       const id = "q" + Date.now();
-      state.questions.push({ id, text, votes: 1, answers: [] });
-      myQVotes[id] = 1;
-      saveJSON(MY_Q_VOTES_KEY, myQVotes);
+      state.questions.push({ id, text, baseVotes: 0, votedBy: [CLIENT_ID], votes: 1, answers: [] });
       persistState();
       e.target.reset();
       e.target.classList.remove("open");
@@ -959,9 +1015,7 @@
       const body = lines.slice(1).join("\n").trim();
       if (!title) return;
       const id = "s" + Date.now();
-      state.seeds.push({ id, title, body, score: 1 });
-      mySeedVotes[id] = 1;
-      saveJSON(MY_SEED_VOTES_KEY, mySeedVotes);
+      state.seeds.push({ id, title, body, baseScore: 0, wateredBy: [CLIENT_ID], score: 1 });
       persistState();
       e.target.reset();
       e.target.classList.remove("open");
