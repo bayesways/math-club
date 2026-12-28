@@ -150,7 +150,7 @@
     /* Shared npoint.io bin (https://www.npoint.io/docs/d1e8192b62350e68ba69) */
     const SYNC_URL = "https://api.npoint.io/d1e8192b62350e68ba69";
 
-    const STORAGE_KEY = "math_club_state_v3";
+    const STORAGE_KEY = "math_club_state_v4";
     const MY_Q_VOTES_KEY = "math_club_q_votes_v2";
     const MY_SEED_VOTES_KEY = "math_club_seed_votes_v2";
 
@@ -175,24 +175,6 @@
             type: "course",
             url: "https://cs221m.github.io",
             note: "course outline and reading pool"
-          },
-          {
-            title: "Toy Models of Superposition",
-            type: "paper",
-            url: "https://transformer-circuits.pub/2022/toy_model/index.html",
-            note: "geometric picture of polysemanticity"
-          },
-          {
-            title: "A Mathematical Framework for Transformer Circuits",
-            type: "post",
-            url: "https://transformer-circuits.pub/2021/framework/index.html",
-            note: "OV / QK decomposition"
-          },
-          {
-            title: "Towards Monosemanticity (SAEs)",
-            type: "paper",
-            url: "https://transformer-circuits.pub/2023/monosemantic-features/index.html",
-            note: "sparse dictionary learning on activations"
           }
         ]
       },
@@ -213,29 +195,7 @@
       defaultDynamic: {
         resources: [],
         pulseVotes: {},
-        questions: [
-          {
-            id: "q1",
-            text: "When does a 'circuit' stay causal under distribution shift vs. just fitting a probe?",
-            votes: 3,
-            answers: [
-              "Path patching holds up on the original task distribution, but usually degrades quickly once prompt templates shift.",
-              "A useful check is whether the circuit still recovers the behavior after swapping semantically equivalent inputs."
-            ]
-          },
-          {
-            id: "q2",
-            text: "What is the cleanest formal statement of the linear representation hypothesis?",
-            votes: 2,
-            answers: []
-          },
-          {
-            id: "q3",
-            text: "Are SAE features mostly artifacts of sparsity penalties or stable across seeds?",
-            votes: 2,
-            answers: []
-          }
-        ],
+        questions: [],
         seeds: []
       }
     };
@@ -557,6 +517,11 @@
     function renderQuestions() {
       const list = document.getElementById("q-list");
       const sorted = state.questions.slice().sort((a, b) => (b.votes || 0) - (a.votes || 0));
+
+      if (!sorted.length) {
+        list.innerHTML = `<div class="mono" style="padding:14px; font-size:12px; color:var(--ash);">no questions yet</div>`;
+        return;
+      }
 
       list.innerHTML = sorted.map(q => {
         const mine = myQVotes[q.id] === 1;
