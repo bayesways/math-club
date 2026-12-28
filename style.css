@@ -678,6 +678,19 @@ section {
   white-space: pre-wrap;
   word-break: break-word;
 }
+.seed-note.collapsed {
+  max-height: 4.55em;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent);
+  mask-image: linear-gradient(to bottom, #000 58%, transparent);
+}
+.seed-toggle {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.seed-toggle[hidden] {
+  display: none;
+}
 
 /* Simple single-box forms */
 .quick-form {

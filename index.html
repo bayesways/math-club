@@ -391,6 +391,7 @@
     let mySeedVotes = loadJSON(MY_SEED_VOTES_KEY, {});
     let collapsedAnswerIds = new Set();
     let openAnswerFormIds = new Set();
+    let expandedSeedIds = new Set();
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -871,7 +872,10 @@
             </button>
             <div class="seed-body">
               <div class="seed-title">${renderMdInline(s.title)}</div>
-              ${s.body ? `<div class="seed-note md">${renderMd(s.body)}</div>` : ""}
+              ${s.body ? `
+                <div class="seed-note md ${expandedSeedIds.has(s.id) ? "" : "collapsed"}" data-seed-note="${escapeHtml(s.id)}">${renderMd(s.body)}</div>
+                <button class="q-link-btn seed-toggle" type="button" data-seed-toggle="${escapeHtml(s.id)}" hidden>${expandedSeedIds.has(s.id) ? "less ▾" : "more ▸"}</button>
+              ` : ""}
             </div>
           </div>
         `;
@@ -888,6 +892,21 @@
           mySeedVotes[id] = next;
           saveJSON(MY_SEED_VOTES_KEY, mySeedVotes);
           persistState();
+          renderSeeds();
+        });
+      });
+
+      list.querySelectorAll("[data-seed-toggle]").forEach(btn => {
+        const id = btn.dataset.seedToggle;
+        const note = list.querySelector(`[data-seed-note="${CSS.escape(id)}"]`);
+        if (!note) return;
+        const expanded = expandedSeedIds.has(id);
+        if (expanded || note.scrollHeight > note.clientHeight + 4) {
+          btn.hidden = false;
+        }
+        btn.addEventListener("click", () => {
+          if (expandedSeedIds.has(id)) expandedSeedIds.delete(id);
+          else expandedSeedIds.add(id);
           renderSeeds();
         });
       });
