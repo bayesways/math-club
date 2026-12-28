@@ -7,9 +7,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 </head>
 <body>
 
@@ -80,7 +82,7 @@
           </div>
           <div id="q-list"></div>
           <form class="quick-form" id="q-form">
-            <textarea id="q-text" rows="2" placeholder="Write a question (Markdown supported)..." required></textarea>
+            <textarea id="q-text" rows="2" placeholder="Write a question (Markdown &amp; $LaTeX$ supported)..." required></textarea>
             <div class="quick-form-actions">
               <button class="btn btn-quiet" type="button" id="cancel-q-form">cancel</button>
               <button class="btn btn-solid" type="submit">add</button>
@@ -453,10 +455,52 @@
       return tpl.innerHTML;
     }
 
+    function extractMath(src) {
+      const tokens = [];
+      const stash = (expr, display) => {
+        const key = `ZZMATH${tokens.length}ZZ`;
+        tokens.push({ key, expr: expr.trim(), display });
+        return key;
+      };
+      // Protect fenced & inline code first so $ inside code isn't treated as math
+      const code = [];
+      let out = src.replace(/(```[\s\S]*?```|`[^`\n]+`)/g, m => {
+        const k = `ZZCODE${code.length}ZZ`;
+        code.push({ k, m });
+        return k;
+      });
+      // Display math: $$...$$ and \[...\]
+      out = out.replace(/\$\$([\s\S]+?)\$\$/g, (_, e) => stash(e, true));
+      out = out.replace(/\\\[([\s\S]+?)\\\]/g, (_, e) => stash(e, true));
+      // Inline math: \(...\) and $...$
+      out = out.replace(/\\\(([\s\S]+?)\\\)/g, (_, e) => stash(e, false));
+      out = out.replace(/(^|[^\\$])\$(?!\s)([^\n$]+?)(?<!\s)\$(?!\$)/g, (_, pre, e) => pre + stash(e, false));
+      // Restore code segments before Markdown parsing
+      for (const { k, m } of code) out = out.replace(k, () => m);
+      return { text: out, tokens };
+    }
+
+    function restoreMath(html, tokens) {
+      let out = html;
+      for (const { key, expr, display } of tokens) {
+        let rendered;
+        if (window.katex) {
+          const k = katex.renderToString(expr, { displayMode: display, throwOnError: false, trust: false });
+          rendered = display ? `<div class="math-display">${k}</div>` : k;
+        } else {
+          const raw = display ? `$$${expr}$$` : `$${expr}$`;
+          rendered = `<code class="math-raw">${escapeHtml(raw)}</code>`;
+        }
+        out = out.replace(key, () => rendered);
+      }
+      return out;
+    }
+
     function renderMd(text) {
       const src = String(text ?? "");
       if (window.marked && window.DOMPurify) {
-        return sanitizeMarkdown(marked.parse(src));
+        const { text: withoutMath, tokens } = extractMath(src);
+        return restoreMath(sanitizeMarkdown(marked.parse(withoutMath)), tokens);
       }
       return linkify(src);
     }
@@ -464,7 +508,8 @@
     function renderMdInline(text) {
       const src = String(text ?? "");
       if (window.marked && window.DOMPurify && typeof marked.parseInline === "function") {
-        return sanitizeMarkdown(marked.parseInline(src));
+        const { text: withoutMath, tokens } = extractMath(src);
+        return restoreMath(sanitizeMarkdown(marked.parseInline(withoutMath)), tokens);
       }
       return linkify(src);
     }
